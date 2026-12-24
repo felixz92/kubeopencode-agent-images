@@ -21,12 +21,17 @@ env:
   GO_VERSION: "1.26.9"
   NODE_VERSION: "26"
   GOLANGCI_LINT_VERSION: "v2.14.0"
-  TEMPL_VERSION: "v0.3.977"
+  # templ: devbox (agents/devbox) and brood-box executor image (agents/executor)
+  TEMPL_VERSION: "v0.3.1118"
   FORGEJO_MCP_VERSION: "v3.2.0"
   GITHUB_MCP_SERVER_VERSION: "v2.0.2"
   OPEN_CODE_REVIEW_VERSION: "1.12.13"
-  # CI executor image (builder/golang, agents/reviewer)
-  TASK_VERSION: "3.45.4"
+  # CI executor image (builder/golang, agents/reviewer) and brood-box
+  # executor image (agents/executor)
+  TASK_VERSION: "3.55.0"
+  # brood-box executor image (agents/executor)
+  GOPLS_VERSION: "v0.25.0"
+  OPENSPEC_VERSION: "2.4.2"
   # homelab executor image (agents/homelab)
   KUBECTL_VERSION: "1.37.1"
   FLUX_VERSION: "2.9.6"
@@ -199,6 +204,41 @@ jobs:
       - name: Summary
         run: |
           echo "executorImage: ghcr.io/${{ github.repository_owner }}/kubeopencode-agent-builder:go${GO_VERSION}-task${TASK_VERSION}-${{ steps.stamp.outputs.stamp }}" >> "$GITHUB_STEP_SUMMARY"
+
+  executor:
+    runs-on: ubuntu-latest
+    outputs:
+      stamp: ${{ steps.stamp.outputs.stamp }}
+    steps:
+      - id: stamp
+        run: |
+          # Same imagePullPolicy caveat as the devbox image: executor images
+          # must be referenced by an immutable tag that changes per build.
+          echo "stamp=$(date -u +%Y%m%d)-${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: agents/executor
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: |
+            TEMPL_VERSION=${{ env.TEMPL_VERSION }}
+            GOPLS_VERSION=${{ env.GOPLS_VERSION }}
+            OPENSPEC_VERSION=${{ env.OPENSPEC_VERSION }}
+            TASK_VERSION=${{ env.TASK_VERSION }}
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/kubeopencode-agent-executor:latest
+            ghcr.io/${{ github.repository_owner }}/kubeopencode-agent-executor:templ${{ env.TEMPL_VERSION }}-gopls${{ env.GOPLS_VERSION }}
+            ghcr.io/${{ github.repository_owner }}/kubeopencode-agent-executor:templ${{ env.TEMPL_VERSION }}-gopls${{ env.GOPLS_VERSION }}-${{ steps.stamp.outputs.stamp }}
+      - name: Summary
+        run: |
+          echo "executorImage: ghcr.io/${{ github.repository_owner }}/kubeopencode-agent-executor:templ${TEMPL_VERSION}-gopls${GOPLS_VERSION}-${{ steps.stamp.outputs.stamp }}" >> "$GITHUB_STEP_SUMMARY"
 
   reviewer:
     runs-on: ubuntu-latest

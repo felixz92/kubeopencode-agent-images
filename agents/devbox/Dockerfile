@@ -20,7 +20,7 @@ ARG SERENA_VERSION=v1.7.0
 # source into /usr/local/bin. https://golangci-lint.run/docs/welcome/install/local/#install-from-sources
 ARG GOLANGCI_LINT_VERSION=v2.14.0
 # templ (a-h/templ): https://templ.guide/quick-start/installation
-ARG TEMPL_VERSION=v0.3.977
+ARG TEMPL_VERSION=v0.3.1118
 # forgejo-mcp (git.b4mad.industries/agentic-forges/forgejo-mcp), prebuilt release binary
 ARG FORGEJO_MCP_VERSION=v3.2.0
 # github-mcp-server (github/github/github-mcp-server), prebuilt release binary
