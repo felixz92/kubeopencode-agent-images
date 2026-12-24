@@ -46,13 +46,16 @@ ARG TARGETARCH
 ENV CGO_ENABLED=0 \
     GOPATH=/build/gopath \
     GOCACHE=/build/gopath/gocache
-# The base ships Go 1.23 while current gopls requires go >= 1.27; with the
-# default GOTOOLCHAIN=auto the go command downloads the required toolchain on
-# the fly (newer base digests with a newer Go skip that step). A native build
-# (BUILDPLATFORM == target) lands in $GOPATH/bin, a cross build in
-# $GOPATH/bin/$GOOS_$GOARCH; normalize to /out either way.
+# GOOS/GOARCH must be exported to the go command (ARG alone is not in the
+# environment) or it builds for the builder's native platform and the
+# wrong-architecture binary would be copied into the target stage. A native
+# build (BUILDPLATFORM == target) lands in $GOPATH/bin, a cross build in
+# $GOPATH/bin/$GOOS_$GOARCH; normalize to /out either way. The base ships
+# Go 1.27.5 >= gopls v0.25's requirement; with a future gopls needing a
+# newer Go, the default GOTOOLCHAIN=auto downloads it on the fly.
 RUN set -eux; \
-    go install golang.org/x/tools/gopls@${GOPLS_VERSION}; \
+    GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" \
+      go install golang.org/x/tools/gopls@${GOPLS_VERSION}; \
     src="/build/gopath/bin/gopls"; \
     [ -f "$src" ] || src="/build/gopath/bin/${TARGETOS}_${TARGETARCH}/gopls"; \
     mkdir -p /out; \
