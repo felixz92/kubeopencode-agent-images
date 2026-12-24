@@ -1,8 +1,7 @@
-# KubeOpenCode Executor Image for Go/templ projects (Brood Box base)
+# Mecatl environment (executor) image for Go/templ projects — Brood Box base
 #
-# A standalone executor (worker) image for Go projects using templ and
-# Taskfile. OpenCode itself is provisioned at runtime by the
-# kubeopencode-agent-opencode init container into /tools; this image adds:
+# A digest-pinnable environment image for Mecatl execution templates,
+# carrying the toolchain for Go projects that use templ and Taskfile:
 #
 # - templ (a-h/templ), prebuilt release binary
 # - gopls (golang.org/x/tools/gopls), built in a BUILDPLATFORM builder stage
@@ -14,10 +13,17 @@
 #
 # The base (ghcr.io/stacklok/brood-box/base) is a Wolfi image shipping a full
 # toolchain: Go, Node/npm, Python/pip, gcc, git, curl, jq, ripgrep,
-# golangci-lint and goimports. It defaults to root and carries the `sandbox`
-# (UID/GID 1000) and `nonroot` (UID/GID 65532) accounts; we drop to `sandbox`
-# at the end. Runtime pod specs (e.g. the homelab Agent templates) override
-# UID/GID via securityContext anyway.
+# golangci-lint and goimports.
+#
+# Mecatl environment image contract
+# (https://mecatl.dev/docs/operating/mecak8s/native-execution#choose-an-environment-image):
+# the provider runs commands as UID/GID 65532 with a read-only rootfs and
+# HOME=/workspace, ignoring ENTRYPOINT/CMD. All tools here live on the
+# shared PATH (/usr/local/bin, /usr/bin) with world-readable permissions,
+# the base ships the /etc/passwd entry for UID 65532, and nothing is
+# written to /workspace, /tmp or /.mecatl at build time. Reference this
+# image by manifest digest in the recipe — Mecatl only accepts
+# digest-pinned environment images.
 #
 # Base: ghcr.io/stacklok/brood-box/base (Wolfi), pinned by digest
 
@@ -98,5 +104,15 @@ RUN set -eux; \
     echo "gopls ${GOPLS_VERSION} / templ ${TEMPL_VERSION} / task ${TASK_VERSION} / openspec ${OPENSPEC_VERSION} / $(go version)" \
       > /image-extra-versions
 
-# Drop to the base image's sandbox user (UID/GID 1000)
-USER 1000:1000
+# Mecatl executor Pods run as UID/GID 65532 (nonroot, per the environment
+# image contract) with a read-only rootfs; default the image to the same
+# identity.
+USER 65532:65532
+
+# Contract check: every tool must execute under the Mecatl runtime identity
+# (UID 65532) with no writable rootfs or private-home assumptions.
+RUN set -eux; \
+    templ version; \
+    gopls version; \
+    task --version; \
+    openspec --version

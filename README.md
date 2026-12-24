@@ -15,7 +15,7 @@ the upstream Dockerfiles that download OpenCode `1.18.35`.
 | `ghcr.io/felixz92/kubeopencode-agent-attach` | Lightweight Task Pod image for `--attach` mode |
 | `ghcr.io/felixz92/kubeopencode-agent-devbox` | Executor (worker) image: upstream devbox + `uv`/`uvx` + pre-installed Serena MCP server |
 | `ghcr.io/felixz92/kubeopencode-agent-homelab` | Executor (worker) image for homelab ops: Debian bookworm + kubectl/krew (cnpg, cert-manager plugins), Flux CLI, Terraform, talosctl, and pre-installed MCP servers (kubernetes-mcp-server, flux-operator-mcp, mcp-grafana, mcp-victorialogs) |
-| `ghcr.io/felixz92/kubeopencode-agent-executor` | Executor (worker) image for Go/templ projects: Stacklok brood-box base (Wolfi full toolchain) + templ, gopls, openspec, Task |
+| `ghcr.io/felixz92/kubeopencode-agent-executor` | Mecatl environment (executor) image for Go/templ projects: Stacklok brood-box base (Wolfi full toolchain) + templ, gopls, openspec, Task |
 | `ghcr.io/felixz92/kubeopencode-agent-reviewer` | CI executor image for reviews with ocr (`agents/reviewer`): Node.js + npm with `open-code-review` pre-installed |
 | `ghcr.io/felixz92/kubeopencode-telegram-bot` | Standalone [opencode-telegram-bot](https://github.com/grinev/opencode-telegram-bot) image (Telegram client for an agent's `opencode serve`) |
 
@@ -92,31 +92,39 @@ tf<TERRAFORM_VERSION>-talosctl<TALOSCTL_VERSION>-<YYYYMMDD>-<run_number>
    (defaults mirrored in `agents/homelab/Dockerfile`)
 2. Update the `executorImage` tag in the homelab Agent spec to the new stamped tag
 
-## Brood Box executor image (kubeopencode-agent-executor)
+## Mecatl environment image (kubeopencode-agent-executor)
 
-Executor image for Go projects using templ and Taskfile
-(`agents/executor/Dockerfile`), built on the Stacklok brood-box base
-(`ghcr.io/stacklok/brood-box/base`, Wolfi full toolchain: Go, Node/npm,
-Python, gcc, git, jq, ripgrep, golangci-lint, goimports), pinned by digest.
-Adds templ (release binary), gopls (cross-compiled in a BUILDPLATFORM stage —
-the base's Go auto-downloads the newer toolchain gopls needs), openspec
-(global npm package), and Task (release binary, also shipped by the base).
-Runs as the base's `sandbox` user (UID/GID 1000) by default; the homelab
-Agent templates override UID/GID via securityContext. Tagged with the same
-monotonically increasing stamp scheme as the devbox image:
+Environment image for Mecatl execution templates running Go projects that
+use templ and Taskfile (`agents/executor/Dockerfile`), built on the Stacklok
+brood-box base (`ghcr.io/stacklok/brood-box/base`, Wolfi full toolchain: Go,
+Node/npm, Python, gcc, git, jq, ripgrep, golangci-lint, goimports), pinned
+by digest. Adds templ (release binary), gopls (cross-compiled in a
+BUILDPLATFORM stage — the base's Go auto-downloads the newer toolchain gopls
+needs), openspec (global npm package), and Task (release binary, also
+shipped by the base).
+
+Meets the Mecatl environment image contract
+([native execution docs](https://mecatl.dev/docs/operating/mecak8s/native-execution#choose-an-environment-image)):
+POSIX `/bin/sh`, tools on the shared PATH with world-readable permissions,
+default user UID/GID 65532 (with the `/etc/passwd` entry for 65532 coming
+from the base), and nothing written to `/workspace`, `/tmp` or `/.mecatl` at
+build time. Pin the image by manifest digest in the recipe — Mecatl only
+accepts digest-pinned environment images. Tags additionally follow the
+per-build stamp scheme:
 
 ```
 templ<TEMPL_VERSION>-gopls<GOPLS_VERSION>-<YYYYMMDD>-<run_number>
 ```
 
-### Bumping the brood-box executor image tools
+### Bumping the Mecatl executor image tools
 
 1. Update `TEMPL_VERSION` / `GOPLS_VERSION` / `OPENSPEC_VERSION` /
    `TASK_VERSION` in `.github/workflows/build.yml` (defaults mirrored in
    `agents/executor/Dockerfile`). For a new base image, bump the
    `BASE_IMAGE` digest (resolve it from the `latest` index with
    `docker buildx imagetools inspect ghcr.io/stacklok/brood-box/base:latest`).
-2. Update the `executorImage` tag in the Agent spec to the new stamped tag
+2. Reference the new image by manifest digest in the Mecatl execution
+   template recipe (and update the stamped tag wherever it is referenced)
 
 ## Usage (homelab)
 
