@@ -94,6 +94,24 @@ RUN set -eux; \
 # Binary on PATH is `openspec`.
 RUN npm install -g @fission-ai/openspec@${OPENSPEC_VERSION}
 
+# Git credential relay for mecatl sessions (baked so sessions need no
+# setup): rewrite the two private git hosts to the namespace-local relay,
+# which adds credentials server-side — no token is carried or issued here —
+# and trust the relay's TLS through the provider CA executor pods mount at
+# a fixed path. Scope: the CA override applies to the relay host only, and
+# the rewrites cover exactly github.com and forgejo.zippelf.de; other
+# hosts and direct TLS to them are unchanged. Values mirror the runtime
+# setup the private-repos skill prescribed
+# (felixz92/homelab 50_apps/mecatl/skills/private-repos); see the homelab
+# design doc 2026-12-24-mecatl-executor-image-git-relay-config-design.md.
+RUN set -eux; \
+    git config --system \
+      'url.https://git-credential-proxy.mecatl-execution.svc/github.com/.insteadOf' 'https://github.com/'; \
+    git config --system \
+      'url.https://git-credential-proxy.mecatl-execution.svc/forgejo.zippelf.de/.insteadOf' 'https://forgejo.zippelf.de/'; \
+    git config --system \
+      'http.https://git-credential-proxy.mecatl-execution.svc.sslCAInfo' '/etc/mecatl-executor/provider/ca.crt'
+
 # Sanity checks + record versions
 RUN set -eux; \
     go version; \
@@ -110,9 +128,16 @@ RUN set -eux; \
 USER 65532:65532
 
 # Contract check: every tool must execute under the Mecatl runtime identity
-# (UID 65532) with no writable rootfs or private-home assumptions.
+# (UID 65532) with no writable rootfs or private-home assumptions. The
+# relay git config must read through as this identity too: if /etc/gitconfig
+# were not world-readable (or parsed per-user only), sessions would silently
+# lose the baked setup.
 RUN set -eux; \
     templ version; \
     gopls version; \
     task --version; \
-    openspec --version
+    openspec --version; \
+    test "$(git config --system --get 'url.https://git-credential-proxy.mecatl-execution.svc/github.com/.insteadOf')" = 'https://github.com/'; \
+    test "$(git config --system --get 'url.https://git-credential-proxy.mecatl-execution.svc/forgejo.zippelf.de/.insteadOf')" = 'https://forgejo.zippelf.de/'; \
+    test "$(git config --system --get 'http.https://git-credential-proxy.mecatl-execution.svc.sslCAInfo')" = '/etc/mecatl-executor/provider/ca.crt'; \
+    test -z "$(git config --system --get 'install.sslCAInfo' || true)"
