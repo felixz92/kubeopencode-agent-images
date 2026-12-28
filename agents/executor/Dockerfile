@@ -37,7 +37,7 @@ ARG OPENSPEC_VERSION=2.4.2
 ARG TASK_VERSION=3.55.0
 
 # Pinned by digest (multi-arch OCI index, linux/amd64 + linux/arm64)
-ARG BASE_IMAGE=ghcr.io/stacklok/brood-box/base@sha256:1ccec226b30168f0279b5cad97a2a159ca204e44eb0bc8ca24c521a7977a1d97
+ARG BASE_IMAGE=ghcr.io/stacklok/brood-box/base@sha256:c82219e6553e5a50e84130fb6ef9f913b115178bb59eff864c01bb6eaa71517f
 
 # Cross-compile stage: same pinned image, forced to the build host's platform
 # so `go install` runs natively and cross-compiles via GOARCH (the devbox
